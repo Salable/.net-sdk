@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/tests/" />
+  <Project Path="src/Salable.Sdk/Salable.Sdk.csproj" />
+  <Project Path="tests/Salable.Sdk.Tests/Salable.Sdk.Tests.csproj" />
+</Solution>

@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  pull_request:
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - uses: microsoft/setup-kiota@v0.6.1
+        with:
+          version: "v1.35.0"
+
+      - name: Generate the client
+        run: ./scripts/generate.sh
+
+      - name: Test
+        run: dotnet test -c Release
+
+      - name: Pack
+        run: dotnet pack src/Salable.Sdk/Salable.Sdk.csproj -c Release --output artifacts /p:ContinuousIntegrationBuild=true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Salable.SDK
+          path: artifacts/*
+          if-no-files-found: error
