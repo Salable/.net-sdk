@@ -1,3 +1,10 @@
+# [1.0.0-beta.2](https://github.com/Salable/.net-sdk/compare/v1.0.0-beta.1...v1.0.0-beta.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* commit the prepared OpenAPI spec for the .NET client ([fb6f759](https://github.com/Salable/.net-sdk/commit/fb6f75985013173dce0dffdd66b88cd3e6a51ec6))
+
 # 1.0.0-beta.1 (2026-12-14)
 
 
