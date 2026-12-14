@@ -29,13 +29,11 @@
     "main",
     {
       "name": "beta",
-      "prerelease": "beta",
-      "channel": "beta"
+      "prerelease": true
     },
     {
       "name": "alpha",
-      "prerelease": "alpha",
-      "channel": "alpha"
+      "prerelease": true
     }
   ]
 }
