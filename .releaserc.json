@@ -1,0 +1,41 @@
+{
+  "plugins": [
+    "@semantic-release/commit-analyzer",
+    "@semantic-release/release-notes-generator",
+    [
+      "@semantic-release/changelog",
+      {
+        "changelogFile": "CHANGELOG.md"
+      }
+    ],
+    [
+      "@semantic-release/exec",
+      {
+        "prepareCmd": "ruby scripts/bump-version.rb ${nextRelease.version}",
+        "publishCmd": "dotnet pack src/Salable.Sdk/Salable.Sdk.csproj -c Release --output artifacts /p:ContinuousIntegrationBuild=true /p:Version=${nextRelease.version}"
+      }
+    ],
+    [
+      "@semantic-release/git",
+      {
+        "assets": ["CHANGELOG.md", "src/Salable.Sdk/Salable.Sdk.csproj"],
+        "message": "chore(release): ${nextRelease.version} [skip ci]\n\n${nextRelease.notes}"
+      }
+    ],
+    "@semantic-release/github"
+  ],
+  "branches": [
+    "+([0-9])?(.{+([0-9]),x}).x",
+    "main",
+    {
+      "name": "beta",
+      "prerelease": "beta",
+      "channel": "beta"
+    },
+    {
+      "name": "alpha",
+      "prerelease": "alpha",
+      "channel": "alpha"
+    }
+  ]
+}

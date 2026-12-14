@@ -5,16 +5,79 @@ on:
     branches: [main, beta]
   workflow_dispatch:
 
+# Least privilege by default. Jobs that publish raise only what they need.
+permissions:
+  contents: read
+
+# The follow-up run from the generated-client commit waits until this run
+# finishes, then checks the prepared spec.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  release:
-    name: Release
+  sync:
+    name: Prepare spec and commit generated client
     runs-on: ubuntu-latest
-    environment:
-      name: nuget
-      url: https://www.nuget.org/packages/Salable.SDK
     permissions:
-      id-token: write
-      contents: read
+      contents: write
+    outputs:
+      pushed: ${{ steps.commit.outputs.pushed }}
+    steps:
+      - name: Generate token
+        id: generate_token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.CLIENT_ID || vars.CLIENT_ID }}
+          private-key: ${{ secrets.PRIVATE_KEY }}
+
+      - uses: actions/checkout@v6
+        with:
+          token: ${{ steps.generate_token.outputs.token }}
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+
+      - uses: microsoft/setup-kiota@v0.6.1
+        with:
+          version: "v1.35.0"
+
+      - name: Fetch the published OpenAPI document
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          curl -fsSL --fail \
+            https://salable.app/openapi.yaml \
+            -o openapi.yaml
+
+      - name: Prepare the spec and regenerate the client
+        run: |
+          ruby scripts/prepare-openapi.rb
+          ./scripts/generate.sh
+
+      - name: Commit prepared spec and generated client
+        id: commit
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add openapi.yaml src/Salable.Sdk/Generated
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            git commit -m "fix: openapi spec updated"
+          else
+            git commit -m "chore: regenerate the .NET client from the prepared OpenAPI description"
+          fi
+          git push
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Test
+    needs: sync
+    if: needs.sync.outputs.pushed != 'true'
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
 
@@ -22,24 +85,88 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
+      - name: Test
+        run: dotnet test -c Release
+
+  drift:
+    name: Generated client matches pinned spec
+    needs: sync
+    if: needs.sync.outputs.pushed != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+
       - uses: microsoft/setup-kiota@v0.6.1
         with:
           version: "v1.35.0"
 
-      - name: Generate the client
-        run: ./scripts/generate.sh
+      - name: Prepare, regenerate, and fail on drift
+        run: |
+          ruby scripts/prepare-openapi.rb
+          ./scripts/generate.sh
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --porcelain
+            git diff
+            exit 1
+          fi
 
-      - name: Test
-        run: dotnet test -c Release
+  release:
+    name: Release
+    needs: [sync, test, drift]
+    if: |
+      always() &&
+      needs.sync.outputs.pushed != 'true' &&
+      needs.test.result == 'success' &&
+      needs.drift.result == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: nuget
+      url: https://www.nuget.org/packages/Salable.SDK
+    permissions:
+      contents: write
+      id-token: write
+      issues: write
+    steps:
+      - name: Generate token
+        id: generate_token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.CLIENT_ID || vars.CLIENT_ID }}
+          private-key: ${{ secrets.PRIVATE_KEY }}
 
-      - name: Pack
-        run: dotnet pack src/Salable.Sdk/Salable.Sdk.csproj -c Release --output artifacts /p:ContinuousIntegrationBuild=true
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          token: ${{ steps.generate_token.outputs.token }}
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Install semantic-release
+        run: npm ci
+
+      - name: Release
+        run: npx semantic-release
+        env:
+          GITHUB_TOKEN: ${{ steps.generate_token.outputs.token }}
 
       - name: NuGet login
         id: login
+        if: hashFiles('artifacts/*.nupkg') != ''
         uses: NuGet/login@v1
         with:
           user: ${{ secrets.NUGET_USER }}
 
       - name: Push to NuGet
+        if: hashFiles('artifacts/*.nupkg') != ''
         run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
