@@ -16,5 +16,3 @@ kiota="${KIOTA:-kiota}"
   --clean-output \
   --exclude-backward-compatible \
   --log-level error
-
-ruby scripts/patch-invoices-query-key.rb
