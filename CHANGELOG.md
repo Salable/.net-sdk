@@ -1,3 +1,11 @@
+# [1.0.0-beta.3](https://github.com/Salable/.net-sdk/compare/v1.0.0-beta.2...v1.0.0-beta.3) (2026-12-15)
+
+
+### Bug Fixes
+
+* keep the invoices query id off the path template key ([b5ae4be](https://github.com/Salable/.net-sdk/commit/b5ae4bedb1bb990f0a0fdfe57186322f2f2b0600))
+* read the package version from the project file in tests ([13f6048](https://github.com/Salable/.net-sdk/commit/13f6048aa2b77342bac0dfde2c7ee14ac48fb9f0))
+
 # [1.0.0-beta.2](https://github.com/Salable/.net-sdk/compare/v1.0.0-beta.1...v1.0.0-beta.2) (2026-12-14)
 
 
