@@ -64,6 +64,12 @@ jobs:
       - name: Install semantic-release
         run: npm ci
 
+      - name: Fast-forward to the remote branch
+        run: |
+          git fetch origin "${GITHUB_REF_NAME}"
+          git checkout "${GITHUB_REF_NAME}"
+          git merge --ff-only "origin/${GITHUB_REF_NAME}"
+
       - name: Commit for semantic release
         if: github.event_name == 'workflow_dispatch'
         run: |
