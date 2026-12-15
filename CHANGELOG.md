@@ -1,3 +1,10 @@
+# [1.0.0-beta.4](https://github.com/Salable/.net-sdk/compare/v1.0.0-beta.3...v1.0.0-beta.4) (2026-12-15)
+
+
+### Bug Fixes
+
+* pin the OpenAPI spec from salable-two main ([95dc288](https://github.com/Salable/.net-sdk/commit/95dc288407afb5578becf847e1e5a2492b5cc87d))
+
 # [1.0.0-beta.3](https://github.com/Salable/.net-sdk/compare/v1.0.0-beta.2...v1.0.0-beta.3) (2026-12-15)
 
 
