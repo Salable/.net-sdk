@@ -1,3 +1,10 @@
+# [1.0.0-beta.5](https://github.com/Salable/.net-sdk/compare/v1.0.0-beta.4...v1.0.0-beta.5) (2026-12-15)
+
+
+### Bug Fixes
+
+* fast-forward beta before semantic-release ([68d435e](https://github.com/Salable/.net-sdk/commit/68d435ebc1a03dceee2536895a3f3bb829a1180e))
+
 # [1.0.0-beta.4](https://github.com/Salable/.net-sdk/compare/v1.0.0-beta.3...v1.0.0-beta.4) (2026-12-15)
 
 
