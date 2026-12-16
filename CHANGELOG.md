@@ -1,3 +1,23 @@
+# 1.0.0 (2026-12-16)
+
+
+### Bug Fixes
+
+* commit the prepared OpenAPI spec for the .NET client ([fb6f759](https://github.com/Salable/.net-sdk/commit/fb6f75985013173dce0dffdd66b88cd3e6a51ec6))
+* fast-forward beta before semantic-release ([68d435e](https://github.com/Salable/.net-sdk/commit/68d435ebc1a03dceee2536895a3f3bb829a1180e))
+* keep the invoices query id off the path template key ([b5ae4be](https://github.com/Salable/.net-sdk/commit/b5ae4bedb1bb990f0a0fdfe57186322f2f2b0600))
+* mark beta as a semantic-release prerelease branch ([cca5edf](https://github.com/Salable/.net-sdk/commit/cca5edfa01d3e4ea09cae76ec1c0ba4012e34a2b))
+* pin the OpenAPI spec from salable-two main ([95dc288](https://github.com/Salable/.net-sdk/commit/95dc288407afb5578becf847e1e5a2492b5cc87d))
+* prepare the OpenAPI spec before generating the .NET client ([289de3d](https://github.com/Salable/.net-sdk/commit/289de3d7c8a1cc430839081988a27cf699b264c3))
+* read the GitHub App client id from the repository secret ([9a5cf9d](https://github.com/Salable/.net-sdk/commit/9a5cf9d2a56d8e816f631d09c170480c10c6c954))
+* read the package version from the project file in tests ([13f6048](https://github.com/Salable/.net-sdk/commit/13f6048aa2b77342bac0dfde2c7ee14ac48fb9f0))
+* regenerate and publish the .NET client in one release run ([414b8e6](https://github.com/Salable/.net-sdk/commit/414b8e658f69a140f4c75cfed0888704eeb4e00a))
+
+
+### Features
+
+* add the .NET SDK ([b70c395](https://github.com/Salable/.net-sdk/commit/b70c395709737ca58931e10d7b8ca6d0e3303c76))
+
 # [1.0.0-beta.5](https://github.com/Salable/.net-sdk/compare/v1.0.0-beta.4...v1.0.0-beta.5) (2026-12-15)
 
 
