@@ -6,7 +6,7 @@
     <RootNamespace>Salable</RootNamespace>
     <AssemblyName>Salable.Sdk</AssemblyName>
     <PackageId>Salable.SDK</PackageId>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Authors>Salable</Authors>
     <Description>Official .NET SDK for the Salable API.</Description>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
