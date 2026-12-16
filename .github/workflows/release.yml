@@ -1,33 +1,94 @@
 name: Release SDK
 
 on:
+  push:
+    branches: [main, beta]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
     name: Release
     runs-on: ubuntu-latest
+    environment:
+      name: nuget
+      url: https://www.nuget.org/packages/Salable.SDK
+    permissions:
+      contents: write
+      id-token: write
+      issues: write
     steps:
-      - uses: actions/checkout@v6
-
-      - uses: actions/setup-dotnet@v4
+      - name: Generate token
+        id: generate_token
+        uses: actions/create-github-app-token@v3
         with:
-          dotnet-version: "10.0.x"
+          client-id: ${{ secrets.CLIENT_ID }}
+          private-key: ${{ secrets.PRIVATE_KEY }}
+
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          token: ${{ steps.generate_token.outputs.token }}
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
 
       - uses: microsoft/setup-kiota@v0.6.1
         with:
           version: "v1.35.0"
 
-      - name: Generate the client
-        run: ./scripts/generate.sh
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Prepare the spec and regenerate the client
+        run: |
+          ruby scripts/prepare-openapi.rb
+          ./scripts/generate.sh
 
       - name: Test
         run: dotnet test -c Release
 
-      - name: Pack
-        run: dotnet pack src/Salable.Sdk/Salable.Sdk.csproj -c Release --output artifacts /p:ContinuousIntegrationBuild=true
+      - name: Install semantic-release
+        run: npm ci
+
+      - name: Fast-forward to the remote branch
+        run: |
+          git fetch origin "${GITHUB_REF_NAME}"
+          git checkout "${GITHUB_REF_NAME}"
+          git merge --ff-only "origin/${GITHUB_REF_NAME}"
+
+      - name: Commit for semantic release
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit --allow-empty -m "fix: openapi spec updated"
+
+      - name: Release
+        run: npx semantic-release
+        env:
+          GITHUB_TOKEN: ${{ steps.generate_token.outputs.token }}
+
+      - name: NuGet login
+        id: login
+        if: hashFiles('artifacts/*.nupkg') != ''
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
 
       - name: Push to NuGet
-        run: dotnet nuget push "artifacts/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
-        env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        if: hashFiles('artifacts/*.nupkg') != ''
+        run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate

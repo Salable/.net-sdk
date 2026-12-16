@@ -272,7 +272,7 @@ def finish(spec, label)
   destination = ENV["OUT"] || PATH
   header = <<~YAML
     # Pinned Salable OpenAPI description.
-    # Regenerate the Java client with scripts/generate.sh after changing this file.
+    # Regenerate the .NET client with scripts/generate.sh after changing this file.
     # Do not replace this file with a live download during release.
   YAML
   File.write(destination, header + YAML.dump(spec))

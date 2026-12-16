@@ -32,6 +32,6 @@ CI fetches nothing extra for the client: it generates from the pinned `openapi.y
 
 Use conventional commits. `feat` and `fix` drive minor and patch releases. A breaking spec change uses `feat!:` or a `BREAKING CHANGE:` footer.
 
-Publish the preview from the `beta` branch with the Release SDK workflow. It generates, tests, packs, and pushes both packages to NuGet. The repository secret is `NUGET_API_KEY`. The same version pushed again is left in place. The package id is `Salable.SDK`. NuGet will not select a beta for a dependency on `1.0.0`.
+A push to `beta` or `main` runs the Release SDK workflow. You can also run it by hand from the Actions tab. Publish the preview from the `beta` branch. It generates, tests, packs, and pushes both packages to NuGet through the trusted publishing policy. The publish job uses the `nuget` GitHub environment. The repository secret is `NUGET_USER`, set to the nuget.org package owner `salable`. The same version pushed again is left in place. The package id is `Salable.SDK`. NuGet will not select a beta for a dependency on `1.0.0`.
 
 Merge `beta` into `main` only after the OpenAPI names have settled. A push to `main` is the stable `1.0.0` line, which is the compatibility promise. Until that merge, do not push these commits to `main`.

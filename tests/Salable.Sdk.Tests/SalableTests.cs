@@ -122,7 +122,33 @@ public class SalableTests
     [Fact]
     public void VersionReadsPackageVersion()
     {
-        Assert.Equal("1.0.0-beta.1", Salable.Version);
+        Assert.Equal(ReadPackageVersion(), Salable.Version);
+    }
+
+    private static string ReadPackageVersion()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            var project = Path.Combine(directory.FullName, "src", "Salable.Sdk", "Salable.Sdk.csproj");
+            if (File.Exists(project))
+            {
+                foreach (var line in File.ReadLines(project))
+                {
+                    var trimmed = line.Trim();
+                    const string open = "<Version>";
+                    const string close = "</Version>";
+                    if (trimmed.StartsWith(open, StringComparison.Ordinal) && trimmed.EndsWith(close, StringComparison.Ordinal))
+                    {
+                        return trimmed[open.Length..^close.Length];
+                    }
+                }
+            }
+
+            directory = directory.Parent;
+        }
+
+        throw new InvalidOperationException("Package version was not found in Salable.Sdk.csproj.");
     }
 
     [Fact]
