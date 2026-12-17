@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerate the Kiota client from the pinned OpenAPI document.
+# Regenerate the Kiota client from openapi.yaml. Download and prepare it first; see CONTRIBUTING.md.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
