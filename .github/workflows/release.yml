@@ -60,6 +60,12 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
+      - name: Fetch OpenAPI spec
+        run: |
+          curl -L --fail \
+            https://salable.app/openapi.yaml \
+            -o openapi.yaml
+
       - name: Prepare the spec and regenerate the client
         run: |
           ruby scripts/prepare-openapi.rb

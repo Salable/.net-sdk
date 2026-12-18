@@ -1,7 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: false
 
-# Normalise the pinned OpenAPI document so Kiota can generate a supportable .NET client.
+# Normalise the downloaded OpenAPI document so Kiota can generate a supportable .NET client.
 # Safe to run more than once.
 
 require "yaml"
@@ -271,9 +271,9 @@ def finish(spec, label)
   require_plan_product_id(spec)
   destination = ENV["OUT"] || PATH
   header = <<~YAML
-    # Pinned Salable OpenAPI description.
+    # Salable OpenAPI description, downloaded from https://salable.app/openapi.yaml
+    # and normalised by scripts/prepare-openapi.rb. Not committed.
     # Regenerate the .NET client with scripts/generate.sh after changing this file.
-    # Do not replace this file with a live download during release.
   YAML
   File.write(destination, header + YAML.dump(spec))
   warn "#{label} schemas=#{spec.dig("components", "schemas").size}"

@@ -6,3 +6,4 @@ artifacts/
 TestResults/
 .dotnet/
 src/Salable.Sdk/Generated/
+openapi.yaml

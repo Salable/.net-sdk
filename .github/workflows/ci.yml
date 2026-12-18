@@ -14,12 +14,24 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+
       - uses: microsoft/setup-kiota@v0.6.1
         with:
           version: "v1.35.0"
 
-      - name: Generate the client
-        run: ./scripts/generate.sh
+      - name: Fetch OpenAPI spec
+        run: |
+          curl -L --fail \
+            https://salable.app/openapi.yaml \
+            -o openapi.yaml
+
+      - name: Prepare the spec and generate the client
+        run: |
+          ruby scripts/prepare-openapi.rb
+          ./scripts/generate.sh
 
       - name: Test
         run: dotnet test -c Release
