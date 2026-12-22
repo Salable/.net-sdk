@@ -25,7 +25,7 @@ jobs:
         with:
           version: "v1.40.0"
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
 
@@ -33,7 +33,7 @@ jobs:
       # fetched, not a fresh download.
       - name: Download the specs fetched for this release
         if: inputs.specs-artifact != ''
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.specs-artifact }}
           path: pinned-specs
@@ -56,7 +56,7 @@ jobs:
       - name: Build package
         run: dotnet pack src/Salable.Sdk/Salable.Sdk.csproj -c Release --output artifacts /p:ContinuousIntegrationBuild=true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Salable.SDK
           path: artifacts/*
