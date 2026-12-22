@@ -1,0 +1,63 @@
+name: PR
+
+on:
+  pull_request:
+    branches: [main, beta]
+  # The release workflow runs these same checks before it publishes.
+  workflow_call:
+    inputs:
+      specs-artifact:
+        description: Artifact holding one <version>.yaml per API version. Empty downloads the published specs.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: microsoft/setup-kiota@v0.6.1
+        with:
+          version: "v1.40.0"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      # Set only when the release workflow calls this one: generate from the specs it
+      # fetched, not a fresh download.
+      - name: Download the specs fetched for this release
+        if: inputs.specs-artifact != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.specs-artifact }}
+          path: pinned-specs
+
+      - name: Pin the specs
+        if: inputs.specs-artifact != ''
+        run: |
+          for spec in pinned-specs/*.yaml; do
+            version="$(basename "$spec" .yaml)"
+            echo "SALABLE_SPEC_V${version#v}=$PWD/$spec" >> "$GITHUB_ENV"
+            echo "$version: $(shasum -a 256 "$spec" | cut -d' ' -f1)"
+          done
+
+      - name: Generate SDK with Kiota
+        run: ./scripts/generate.sh
+
+      - name: Test
+        run: dotnet test -c Release
+
+      - name: Build package
+        run: dotnet pack src/Salable.Sdk/Salable.Sdk.csproj -c Release --output artifacts /p:ContinuousIntegrationBuild=true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Salable.SDK
+          path: artifacts/*
+          if-no-files-found: error

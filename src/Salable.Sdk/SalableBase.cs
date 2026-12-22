@@ -1,27 +1,26 @@
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
+using Microsoft.Kiota.Abstractions;
 using Microsoft.Kiota.Abstractions.Authentication;
 using Microsoft.Kiota.Http.HttpClientLibrary;
 using Microsoft.Kiota.Http.HttpClientLibrary.Middleware.Options;
-using Salable.Client;
-using Salable.Client.Api;
 
 namespace Salable;
 
 /// <summary>
-/// Official .NET client for the Salable API.
-/// Resource calls use the Kiota request builders on <see cref="Api"/>. Those methods are asynchronous.
+/// What every API version's client shares: authentication, the default HTTP stack, and the
+/// <c>version</c> header. The clients themselves are generated from versions.json:
+/// <c>Salable</c> for v1 and <c>SalableV2</c>, <c>SalableV3</c>, and so on for later versions.
+/// Each one carries its version's request builders and models on <c>Api</c> and sends the same
+/// version on every request, so the two cannot disagree.
 /// The default client calls <c>https://salable.app</c>, times out after 30 seconds, retries 429, 503,
 /// and 504, and sends a <c>salable-dotnet/&lt;version&gt;</c> User-Agent.
-/// Every request sends the API version on the <c>version</c> header. The default is <c>v1</c>.
-/// Pass <c>version</c> to send another version string.
 /// A client passed as <c>httpClient</c> replaces the default timeout, retries, and User-Agent.
 /// Set those on that client if you still want them. It still sends the version header, and that
-/// client is not modified. <c>handler</c> sits under the default middleware and is for tests.
-/// Do not pass both.
+/// client is not modified.
 /// </summary>
-public sealed class Salable
+public abstract class SalableBase
 {
     /// <summary>Production Salable API origin.</summary>
     public const string DefaultBaseUrl = "https://salable.app";
@@ -29,38 +28,21 @@ public sealed class Salable
     /// <summary>Applied when the caller does not pass a custom HTTP client.</summary>
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
 
-    /// <summary>API version sent when the caller does not choose one. Moving this pin is a new release.</summary>
-    public const string PinnedApiVersion = "v1";
-
     private const string ProductName = "salable-dotnet";
 
-    /// <summary>Root request builder for the Salable REST API.</summary>
-    public ApiRequestBuilder Api { get; }
-
-    /// <summary>Version string sent on the <c>version</c> header.</summary>
+    /// <summary>API version this client was built for. Sent on the <c>version</c> header.</summary>
     public string ApiVersion { get; }
+
+    /// <summary>Adapter the generated client for this version sends through.</summary>
+    private protected IRequestAdapter Adapter { get; }
 
     private readonly HttpClient _httpClient;
 
     /// <summary>
-    /// Returns a client that sends <paramref name="apiKey"/> as a Bearer token.
+    /// Shared by every version's client. <paramref name="handler"/> sits under the default
+    /// middleware and is for tests. Do not pass it together with <paramref name="httpClient"/>.
     /// </summary>
-    /// <param name="apiKey">Secret API key. Blank values are rejected.</param>
-    /// <param name="baseUrl">API origin. The default is <see cref="DefaultBaseUrl"/>.</param>
-    /// <param name="httpClient">Replaces the default timeout, retries, and User-Agent. The version header is still sent, and this client is not modified.</param>
-    /// <param name="version">Version string sent on the version header. The default is v1.</param>
-    public Salable(string apiKey, string? baseUrl = null, HttpClient? httpClient = null, string? version = null)
-        : this(apiKey, baseUrl, httpClient, handler: null, version)
-    {
-    }
-
-    /// <summary>Builds a client whose default middleware sends through <paramref name="handler"/>. Tests use this.</summary>
-    internal static Salable WithHandler(string apiKey, HttpMessageHandler handler, string? baseUrl = null, string? version = null)
-    {
-        return new Salable(apiKey, baseUrl, httpClient: null, handler, version);
-    }
-
-    internal Salable(string apiKey, string? baseUrl, HttpClient? httpClient, HttpMessageHandler? handler, string? version)
+    private protected SalableBase(string apiKey, string? baseUrl, HttpClient? httpClient, HttpMessageHandler? handler, string apiVersion)
     {
         if (string.IsNullOrWhiteSpace(apiKey))
         {
@@ -72,7 +54,7 @@ public sealed class Salable
             throw new ArgumentException("salable: pass either an HTTP client or a handler, not both");
         }
 
-        ApiVersion = ResolveApiVersion(version);
+        ApiVersion = apiVersion;
         var origin = ValidateBaseUrl(baseUrl ?? DefaultBaseUrl);
         _httpClient = httpClient != null
             ? ClientSendingVersion(httpClient, ApiVersion)
@@ -80,14 +62,14 @@ public sealed class Salable
 
         var authentication = new BaseBearerTokenAuthenticationProvider(
             new ApiKeyAccessTokenProvider(apiKey, AllowedHosts(origin)));
-        var adapter = new HttpClientRequestAdapter(
+        Adapter = new HttpClientRequestAdapter(
             authentication,
             new JsonFallbackParseNodeFactory(),
             null,
-            _httpClient);
-        adapter.BaseUrl = origin;
-
-        Api = new SalableClient(adapter).Api;
+            _httpClient)
+        {
+            BaseUrl = origin,
+        };
     }
 
     /// <summary>Package version from the assembly, or <c>0.0.0</c> for a local checkout.</summary>
@@ -129,22 +111,6 @@ public sealed class Salable
 
         var status = (int)response.StatusCode;
         return status is 429 or 503 or 504;
-    }
-
-    private static string ResolveApiVersion(string? version)
-    {
-        if (version == null)
-        {
-            return PinnedApiVersion;
-        }
-
-        var chosen = version.Trim();
-        if (chosen.Length == 0)
-        {
-            throw new ArgumentException("salable: api version is empty");
-        }
-
-        return chosen;
     }
 
     private static HttpClient DefaultHttpClient(HttpMessageHandler? handler, string version)
