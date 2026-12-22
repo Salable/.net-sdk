@@ -1,3 +1,10 @@
+## [1.0.6](https://github.com/Salable/.net-sdk/compare/v1.0.5...v1.0.6) (2026-12-22)
+
+
+### Bug Fixes
+
+* remove prepare script and fix api versioning ([#6](https://github.com/Salable/.net-sdk/issues/6)) ([0b56e03](https://github.com/Salable/.net-sdk/commit/0b56e03669a7576b068f791df08a0f98d299e94c))
+
 ## [1.0.5](https://github.com/Salable/.net-sdk/compare/v1.0.4...v1.0.5) (2026-12-21)
 
 
