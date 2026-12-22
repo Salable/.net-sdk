@@ -27,12 +27,12 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.Kiota.Abstractions" Version="2.0.0" />
-    <PackageReference Include="Microsoft.Kiota.Http.HttpClientLibrary" Version="2.0.0" />
-    <PackageReference Include="Microsoft.Kiota.Serialization.Form" Version="2.0.0" />
-    <PackageReference Include="Microsoft.Kiota.Serialization.Json" Version="2.0.0" />
-    <PackageReference Include="Microsoft.Kiota.Serialization.Multipart" Version="2.0.0" />
-    <PackageReference Include="Microsoft.Kiota.Serialization.Text" Version="2.0.0" />
+    <PackageReference Include="Microsoft.Kiota.Abstractions" Version="2.2.0" />
+    <PackageReference Include="Microsoft.Kiota.Http.HttpClientLibrary" Version="2.2.0" />
+    <PackageReference Include="Microsoft.Kiota.Serialization.Form" Version="2.2.0" />
+    <PackageReference Include="Microsoft.Kiota.Serialization.Json" Version="2.2.0" />
+    <PackageReference Include="Microsoft.Kiota.Serialization.Multipart" Version="2.2.0" />
+    <PackageReference Include="Microsoft.Kiota.Serialization.Text" Version="2.2.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -42,7 +42,7 @@
 
   <Target Name="RequireGeneratedClient" BeforeTargets="CoreCompile">
     <Error
-      Condition="!Exists('$(MSBuildProjectDirectory)/Generated/SalableClient.cs')"
+      Condition="!Exists('$(MSBuildProjectDirectory)/Generated/Versions.g.cs')"
       Text="The generated client is missing. Run ./scripts/generate.sh." />
   </Target>
 </Project>

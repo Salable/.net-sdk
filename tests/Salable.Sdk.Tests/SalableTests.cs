@@ -1,6 +1,6 @@
 using System.Net;
+using System.Reflection;
 using System.Text;
-using Salable.Client.Models;
 using Xunit;
 
 namespace Salable.Sdk.Tests;
@@ -12,7 +12,7 @@ public class SalableTests
     {
         foreach (var apiKey in new[] { "", "   " })
         {
-            var exception = Assert.Throws<ArgumentException>(() => new Salable(apiKey));
+            var exception = Assert.Throws<ArgumentException>(() => TestClient.Create(apiKey));
             Assert.Contains("api key is required", exception.Message);
         }
     }
@@ -22,7 +22,7 @@ public class SalableTests
     {
         foreach (var baseUrl in new[] { "not a url", "ftp://example.com" })
         {
-            var exception = Assert.Throws<ArgumentException>(() => new Salable("key", baseUrl: baseUrl));
+            var exception = Assert.Throws<ArgumentException>(() => TestClient.Create("key", baseUrl: baseUrl));
             Assert.Contains("invalid base URL", exception.Message);
         }
     }
@@ -31,14 +31,14 @@ public class SalableTests
     public void RejectsHandlerAndHttpClientTogether()
     {
         var exception = Assert.Throws<ArgumentException>(() =>
-            new Salable("key", null, new HttpClient(), new RecordingHandler(), null));
+            new Salable("key", null, new HttpClient(), new RecordingHandler()));
         Assert.Contains("not both", exception.Message);
     }
 
     [Fact]
     public void DefaultClientHasTimeout()
     {
-        var salable = new Salable("key");
+        var salable = TestClient.Create("key");
         Assert.Equal(Salable.DefaultTimeout, salable.HttpClient.Timeout);
     }
 
@@ -47,7 +47,7 @@ public class SalableTests
     {
         var custom = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
         var headers = custom.DefaultRequestHeaders;
-        var salable = new Salable("key", httpClient: custom);
+        var salable = TestClient.Create("key", httpClient: custom);
 
         Assert.Same(headers, custom.DefaultRequestHeaders);
         Assert.NotSame(custom, salable.HttpClient);
@@ -55,53 +55,16 @@ public class SalableTests
     }
 
     [Fact]
-    public void RejectsEmptyApiVersion()
-    {
-        var exception = Assert.Throws<ArgumentException>(() => new Salable("key", version: "  "));
-        Assert.Contains("api version is empty", exception.Message);
-    }
-
-    [Fact]
-    public async Task DefaultClientSendsPinnedVersion()
+    public async Task ClientSendsItsVersion()
     {
         var handler = new RecordingHandler();
-        var salable = Salable.WithHandler("secret-key", handler);
+        var salable = TestClient.WithHandler("secret-key", handler);
 
         await salable.Api.Products.GetAsync();
 
-        Assert.Equal(Salable.PinnedApiVersion, salable.ApiVersion);
-        Assert.Equal(Salable.PinnedApiVersion, Header(handler, "version"));
+        Assert.Equal(TestClient.ApiVersion, salable.ApiVersion);
+        Assert.Equal(TestClient.ApiVersion, Header(handler, "version"));
         Assert.Equal("Bearer secret-key", Header(handler, "Authorization"));
-    }
-
-    [Fact]
-    public async Task VersionSendsChosenString()
-    {
-        var handler = new RecordingHandler();
-        var salable = Salable.WithHandler("secret-key", handler, version: "v2");
-
-        await salable.Api.Products.GetAsync();
-
-        Assert.Equal("v2", salable.ApiVersion);
-        Assert.Equal("v2", Header(handler, "version"));
-        Assert.Equal("Bearer secret-key", Header(handler, "Authorization"));
-    }
-
-    [Fact]
-    public async Task TwoClientsSendTheirOwnVersions()
-    {
-        var firstHandler = new RecordingHandler();
-        var secondHandler = new RecordingHandler();
-        var first = Salable.WithHandler("first-key", firstHandler);
-        var second = Salable.WithHandler("second-key", secondHandler, version: "v2");
-
-        await first.Api.Products.GetAsync();
-        await second.Api.Products.GetAsync();
-
-        Assert.Equal("v1", Header(firstHandler, "version"));
-        Assert.Equal("Bearer first-key", Header(firstHandler, "Authorization"));
-        Assert.Equal("v2", Header(secondHandler, "version"));
-        Assert.Equal("Bearer second-key", Header(secondHandler, "Authorization"));
     }
 
     [Fact]
@@ -110,13 +73,50 @@ public class SalableTests
         var handler = new RecordingHandler();
         var custom = new HttpClient(handler);
         var headers = custom.DefaultRequestHeaders;
-        var salable = new Salable("secret-key", httpClient: custom, version: "v2");
+        var salable = TestClient.Create("secret-key", httpClient: custom);
 
         await salable.Api.Products.GetAsync();
 
         Assert.Same(headers, custom.DefaultRequestHeaders);
-        Assert.Equal("v2", Header(handler, "version"));
+        Assert.Equal(TestClient.ApiVersion, Header(handler, "version"));
         Assert.Equal("Bearer secret-key", Header(handler, "Authorization"));
+    }
+
+    /// <summary>
+    /// Covers every version in versions.json without naming one, so adding or removing a
+    /// version needs no change here.
+    /// </summary>
+    [Fact]
+    public async Task EveryBuiltVersionHasAFactoryAndSendsItsOwnHeader()
+    {
+        var clients = typeof(SalableBase).Assembly.GetTypes()
+            .Where(type => type.IsSubclassOf(typeof(SalableBase)))
+            .ToList();
+        var entry = typeof(SalableBase).Assembly.GetType("Salable.Salable")!;
+        var versions = (IReadOnlyList<string>)entry.GetProperty("ApiVersions")!.GetValue(null)!;
+
+        Assert.NotEmpty(versions);
+        Assert.Equal(versions.Count, clients.Count);
+
+        foreach (var version in versions)
+        {
+            // v1 is the plain client. Every later version is a factory on it.
+            var name = "V" + version[1..];
+            var type = version == "v1" ? entry : entry.GetMethod(name, BindingFlags.Public | BindingFlags.Static)?.ReturnType;
+            Assert.NotNull(type);
+            Assert.Contains(type, clients);
+            var models = version == "v1" ? "Salable.Client" : $"Salable.Client.{name}";
+            Assert.Equal($"{models}.Api.ApiRequestBuilder", type.GetProperty("Api")!.PropertyType.FullName);
+
+            var handler = new RecordingHandler();
+            var constructor = type.GetConstructors(BindingFlags.NonPublic | BindingFlags.Instance).Single();
+            var salable = (SalableBase)constructor.Invoke(["secret-key", null, null, handler]);
+
+            await salable.HttpClient.GetAsync("https://salable.app/api/products");
+
+            Assert.Equal(version, salable.ApiVersion);
+            Assert.Equal(version, Header(handler, "version"));
+        }
     }
 
     [Fact]
@@ -158,11 +158,11 @@ public class SalableTests
         handler.Responder = _ => RecordingHandler.Json(
             200,
             "{\"data\":[],\"hasMore\":false,\"nextCursor\":\"cursor-1\",\"previousCursor\":null}");
-        var salable = Salable.WithHandler("secret-key", handler);
+        var salable = TestClient.WithHandler("secret-key", handler);
 
         var products = await salable.Api.Products.GetAsync(config =>
         {
-            config.QueryParameters.Limit = 20;
+            config.QueryParameters.Limit = "20";
             config.QueryParameters.After = "cursor-from-previous-page";
         });
 
@@ -180,7 +180,7 @@ public class SalableTests
     public async Task CustomBaseUrlReceivesBearerToken()
     {
         var handler = new RecordingHandler();
-        var salable = Salable.WithHandler("secret-key", handler, baseUrl: "https://staging.example.com/");
+        var salable = TestClient.WithHandler("secret-key", handler, baseUrl: "https://staging.example.com/");
 
         await salable.Api.Products.GetAsync();
 
@@ -196,7 +196,7 @@ public class SalableTests
         handler.Responder = _ => RecordingHandler.Json(
             201,
             "{\"data\":{\"id\":\"prod_123\",\"name\":\"Demo Product\",\"isActive\":true}}");
-        var salable = Salable.WithHandler("secret-key", handler);
+        var salable = TestClient.WithHandler("secret-key", handler);
         var body = new CreateProductRequestSchema
         {
             Name = "Demo Product",
@@ -228,7 +228,7 @@ public class SalableTests
                 "text/plain");
             return response;
         };
-        var salable = Salable.WithHandler("secret-key", handler);
+        var salable = TestClient.WithHandler("secret-key", handler);
         var body = new CreateProductRequestSchema
         {
             Name = "Demo Product",
@@ -246,7 +246,7 @@ public class SalableTests
     {
         var handler = new RecordingHandler();
         handler.Responder = _ => RecordingHandler.Json(404, "{\"title\":\"Not found\",\"detail\":\"missing product\"}");
-        var salable = Salable.WithHandler("secret-key", handler);
+        var salable = TestClient.WithHandler("secret-key", handler);
 
         var error = await Assert.ThrowsAsync<ErrorResponseBody>(() => salable.Api.Products["missing"].GetAsync());
 
@@ -258,15 +258,15 @@ public class SalableTests
     [Fact]
     public void ShouldRetry()
     {
-        Assert.True(Salable.ShouldRetry(null));
+        Assert.True(SalableBase.ShouldRetry(null));
         foreach (var status in new[] { 429, 503, 504 })
         {
-            Assert.True(Salable.ShouldRetry(RecordingHandler.Json(status, "{}")));
+            Assert.True(SalableBase.ShouldRetry(RecordingHandler.Json(status, "{}")));
         }
 
         foreach (var status in new[] { 200, 201, 400, 404 })
         {
-            Assert.False(Salable.ShouldRetry(RecordingHandler.Json(status, "{}")));
+            Assert.False(SalableBase.ShouldRetry(RecordingHandler.Json(status, "{}")));
         }
     }
 

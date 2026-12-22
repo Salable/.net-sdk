@@ -1,15 +1,11 @@
 name: Release SDK
 
+# The same shape in every Salable SDK: generate from the published specs, test, then
+# let semantic-release cut the version. Only the toolchain and the registry differ.
 on:
   push:
     branches: [main, beta]
   workflow_dispatch:
-    inputs:
-      publish_existing:
-        description: Pack and push the current project version when this run does not cut a new version.
-        required: true
-        default: false
-        type: boolean
 
 permissions:
   contents: read
@@ -19,8 +15,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # One download per run. The test job and the release job both generate from
+  # these files, so the client that is published is the client that was tested.
+  specs:
+    name: Fetch specs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Fetch the published specs
+        run: ./scripts/fetch-specs.sh pinned-specs
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: specs
+          path: pinned-specs/
+          if-no-files-found: error
+
+  # The same checks as on a pull request. Most releases are triggered by the API
+  # pipeline and never pass through a pull request.
+  test:
+    name: Test
+    needs: specs
+    uses: ./.github/workflows/pr.yml
+    with:
+      specs-artifact: specs
+
   release:
     name: Release
+    needs: [specs, test]
     runs-on: ubuntu-latest
     environment:
       name: nuget
@@ -43,39 +66,46 @@ jobs:
           fetch-depth: 0
           token: ${{ steps.generate_token.outputs.token }}
 
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: "3.3"
-
       - uses: microsoft/setup-kiota@v0.6.1
         with:
-          version: "v1.35.0"
+          version: "v1.40.0"
 
       - uses: actions/setup-node@v6
         with:
           node-version: "24"
           cache: npm
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
 
-      - name: Fetch OpenAPI spec
-        run: |
-          curl -L --fail \
-            https://salable.app/openapi.yaml \
-            -o openapi.yaml
+      # scripts/bump-version.rb writes the released version into the project file.
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
 
-      - name: Prepare the spec and regenerate the client
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download the specs fetched for this release
+        uses: actions/download-artifact@v8
+        with:
+          name: specs
+          path: pinned-specs
+
+      - name: Pin the specs
         run: |
-          ruby scripts/prepare-openapi.rb
-          ./scripts/generate.sh
+          for spec in pinned-specs/*.yaml; do
+            version="$(basename "$spec" .yaml)"
+            echo "SALABLE_SPEC_V${version#v}=$PWD/$spec" >> "$GITHUB_ENV"
+            echo "$version: $(shasum -a 256 "$spec" | cut -d' ' -f1)"
+          done
+
+      - name: Generate SDK with Kiota
+        run: ./scripts/generate.sh
 
       - name: Test
         run: dotnet test -c Release
-
-      - name: Install semantic-release
-        run: npm ci
 
       - name: Fast-forward to the remote branch
         run: |
@@ -84,20 +114,17 @@ jobs:
           git merge --ff-only "origin/${GITHUB_REF_NAME}"
 
       - name: Commit for semantic release
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_existing != true
+        if: github.event_name == 'workflow_dispatch'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git commit --allow-empty -m "fix: openapi spec updated"
 
       - name: Release
+        id: release
         run: npx semantic-release
         env:
           GITHUB_TOKEN: ${{ steps.generate_token.outputs.token }}
-
-      - name: Pack the existing project version
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_existing == true && hashFiles('artifacts/*.nupkg') == ''
-        run: dotnet pack src/Salable.Sdk/Salable.Sdk.csproj -c Release --output artifacts /p:ContinuousIntegrationBuild=true
 
       - name: NuGet login
         id: login
