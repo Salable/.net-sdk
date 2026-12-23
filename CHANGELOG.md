@@ -1,3 +1,10 @@
+## [1.0.8](https://github.com/Salable/.net-sdk/compare/v1.0.7...v1.0.8) (2026-12-23)
+
+
+### Bug Fixes
+
+* openapi spec updated ([0aa5c3d](https://github.com/Salable/.net-sdk/commit/0aa5c3dfd78adf53d5e1a496f5a0c9a6b31b5e4f))
+
 ## [1.0.7](https://github.com/Salable/.net-sdk/compare/v1.0.6...v1.0.7) (2026-12-22)
 
 
